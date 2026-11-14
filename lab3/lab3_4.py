@@ -38,6 +38,9 @@ def main():
     if index == 0 or index == len(x) - 1:
         raise ValueError("Для центральной разности нужен внутренний узел")
 
+    if not np.allclose(np.diff(x), x[1] - x[0], rtol=1e-10, atol=1e-12):
+        raise ValueError("Для центральной разности нужен равномерный шаг")
+
     used_x = x[index - 1 : index + 2]
     used_y = y[index - 1 : index + 2]
 

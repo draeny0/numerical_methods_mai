@@ -53,62 +53,40 @@ def lagrange_polynomial(x_nodes, y_nodes):
         for j in range(len(x_nodes)):
             if i != j:
                 basis *= np.poly1d([1.0, -x_nodes[j]])
-        basis /= x_nodes[i] - x_nodes[j]
-        poly += y_nodes[i] * basis
+                basis /= x_nodes[i] - x_nodes[j]
+        poly += basis * y_nodes[i]
 
     return poly
 
 
-def format_polynomial(coeffs_desc, var="x"):
+def format_polynomial(coeffs, var="x", ascending=False, x_nodes=None):
     terms = []
-    n = len(coeffs_desc) - 1
+    n = len(coeffs) - 1
 
-    for idx, coeff in enumerate(coeffs_desc):
-        degree = n - idx
+    for i, coeff in enumerate(coeffs):
         if abs(coeff) < 1e-10:
             continue
 
+        degree = i if ascending else n - i
         c_abs = abs(coeff)
 
-        if degree == 0:
-            body = f"{c_abs:.10g}"
-        elif degree == 1:
-            body = f"{c_abs:.10g}*{var}" if abs(c_abs - 1.0) > 1e-10 else var
-        else:
-            body = (
-                f"{c_abs:.10g}*{var}^{degree}"
-                if abs(c_abs - 1.0) > 1e-10
-                else f"{var}^{degree}"
+        if x_nodes is not None:
+            factor = "*".join(
+                f"({var} - {x_nodes[j]:.10g})" for j in range(i)
             )
-
-        if not terms:
-            terms.append(("-" if coeff < 0 else "") + body)
+        elif degree == 0:
+            factor = ""
+        elif degree == 1:
+            factor = var
         else:
-            terms.append((" - " if coeff < 0 else " + ") + body)
+            factor = f"{var}^{degree}"
 
-    return "".join(terms) if terms else "0"
-
-
-def format_newton_polynomial(x_nodes, table, var="x"):
-    terms = []
-    n = len(x_nodes)
-
-    for k in range(n):
-        coeff = table[0, k]
-        if abs(coeff) < 1e-10:
-            continue
-
-        c_abs = abs(coeff)
-        factors = [f"({var} - {x_nodes[j]:.10g})" for j in range(k)]
-
-        if k == 0:
+        if not factor:
             body = f"{c_abs:.10g}"
+        elif abs(c_abs - 1.0) > 1e-10:
+            body = f"{c_abs:.10g}*{factor}"
         else:
-            factor_str = "*".join(factors)
-            if abs(c_abs - 1.0) > 1e-10:
-                body = f"{c_abs:.10g}*{factor_str}"
-            else:
-                body = factor_str
+            body = factor
 
         if not terms:
             terms.append(("-" if coeff < 0 else "") + body)
@@ -140,7 +118,7 @@ def main():
         print(f"{i}\t{x[i]:.10g}\t" + "\t".join(row))
 
     print("\nИнтерполяционный многочлен Ньютона:")
-    print(f"N(x) = {format_newton_polynomial(x, table)}")
+    print(f"N(x) = {format_polynomial(table[0, :len(x)], x_nodes=x)}")
 
     lagrange_at_star = lagrange_value(x, y, X_STAR)
     newton_at_star = newton_value(x, table, X_STAR)

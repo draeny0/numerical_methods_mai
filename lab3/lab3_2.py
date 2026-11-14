@@ -1,36 +1,13 @@
 import numpy as np
 import matplotlib.pyplot as plt
 
+from lab1.lab1_2 import tridiagonal_matrix_algorithm
+
 NODES_X = np.array([0.1, 0.5, 0.9, 1.3, 1.7], dtype=float)
 NODES_Y = np.array(
     [-2.3026, -0.69315, -0.10536, 0.26236, 0.53063], dtype=float
 )
 X_STAR = 0.8
-
-
-def solve_tridiagonal(lower, diag, upper, rhs):
-    n = len(rhs)
-    if n == 0:
-        return np.array([])
-
-    cp = np.zeros(n)
-    dp = np.zeros(n)
-
-    cp[0] = upper[0] / diag[0]
-    dp[0] = rhs[0] / diag[0]
-
-    for i in range(1, n):
-        denominator = diag[i] - lower[i] * cp[i - 1]
-        cp[i] = upper[i] / denominator if i < n - 1 else 0.0
-        dp[i] = (rhs[i] - lower[i] * dp[i - 1]) / denominator
-
-    x = np.zeros(n)
-    x[-1] = dp[-1]
-
-    for i in range(n - 2, -1, -1):
-        x[i] = dp[i] - cp[i] * x[i + 1]
-
-    return x
 
 
 def natural_cubic_spline(x, y):
@@ -44,24 +21,21 @@ def natural_cubic_spline(x, y):
 
     if n > 1:
         unknown_count = n - 1
-        lower = np.zeros(unknown_count)
-        diag = np.zeros(unknown_count)
-        upper = np.zeros(unknown_count)
-        rhs = np.zeros(unknown_count)
+        matrix = np.zeros((unknown_count, 4))
 
         for j in range(unknown_count):
             i = j + 1
-            lower[j] = h[i - 1]
-            diag[j] = 2.0 * (h[i - 1] + h[i])
-            upper[j] = h[i]
-            rhs[j] = 3.0 * (
+            matrix[j, 0] = h[i - 1]
+            matrix[j, 1] = 2.0 * (h[i - 1] + h[i])
+            matrix[j, 2] = h[i]
+            matrix[j, 3] = 3.0 * (
                 (y[i + 1] - y[i]) / h[i] - (y[i] - y[i - 1]) / h[i - 1]
             )
 
-        lower[0] = 0.0
-        upper[-1] = 0.0
+        matrix[0, 0] = 0.0
+        matrix[-1, 2] = 0.0
 
-        c_full[1:-1] = solve_tridiagonal(lower, diag, upper, rhs)
+        c_full[1:-1], _, _ = tridiagonal_matrix_algorithm(matrix)
 
     a = y[:-1].copy()
     b = np.zeros(n)
@@ -109,11 +83,11 @@ def main():
         print(f"{i}\t{xi:.10g}\t{yi:.10g}")
 
     print("\nКоэффициенты кубического сплайна:")
-    print("S_i(x) = a_i + b_i*(x - x_i) + c_i*(x - x_i)^2 + d_i*(x - x_i)^3")
+    print("S_i(x) = a_i + b_i*(x - x_(i-1)) + c_i*(x - x_(i-1))^2 + d_i*(x - x_(i-1))^3")
     print("i\tИнтервал\t\ta_i\t\tb_i\t\tc_i\t\td_i")
     for i in range(len(a)):
         print(
-            f"{i}\t[{x[i]:.4g}; {x[i + 1]:.4g}]\t"
+            f"{i + 1}\t[{x[i]:.4g}; {x[i + 1]:.4g}]\t"
             f"{a[i]: .10f}\t{b[i]: .10f}\t{c[i]: .10f}\t{d[i]: .10f}"
         )
 
@@ -145,19 +119,17 @@ def main():
         )
 
     print("\nЗначения второй производной на концах интервала:")
-    print(f"S''(x_0) = {2.0 * c_full[0]:.10e}")
-    print(f"S''(x_n) = {2.0 * c_full[-1]:.10e}")
+    h_last = x[-1] - x[-2]
+    left_second = 2.0 * c[0]
+    right_second = 2.0 * c[-1] + 6.0 * d[-1] * h_last
+    print(f"S''(x_0) = {left_second:.10e}")
+    print(f"S''(x_n) = {right_second:.10e}")
 
     plt.figure(figsize=(10, 6))
 
     for i in range(len(a)):
         x_segment = np.linspace(x[i], x[i + 1], 100)
-        y_segment = (
-            a[i]
-            + b[i] * (x_segment - x[i])
-            + c[i] * (x_segment - x[i]) ** 2
-            + d[i] * (x_segment - x[i]) ** 3
-        )
+        y_segment = spline_segment_value(x_segment, x, a, b, c, d, i)
         plt.plot(x_segment, y_segment, label=f"Участок {i + 1}")
 
     plt.scatter(x, y, color="black", zorder=5, label="Исходные узлы")

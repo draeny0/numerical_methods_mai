@@ -51,19 +51,21 @@ def trapezoid(func, a, b, n):
 
 
 def simpson(func, a, b, n):
-    if n % 2 != 0:
-        raise ValueError("Для метода Симпсона число интервалов должно быть чётным")
-
     h = (b - a) / n
-    result = func(a) + func(b)
+    result = 0.0
 
-    for i in range(1, n):
-        if i % 2 == 1:
-            result += 4.0 * func(a + i * h)
-        else:
-            result += 2.0 * func(a + i * h)
+    for i in range(n):
+        x_left = a + i * h
+        x_right = a + (i + 1) * h
+        x_middle = (x_left + x_right) / 2.0
 
-    return result * h / 3.0
+        result += (
+            func(x_left)
+            + 4.0 * func(x_middle)
+            + func(x_right)
+        )
+
+    return result * h / 6.0
 
 
 def exact_integral(a, b):
@@ -72,15 +74,28 @@ def exact_integral(a, b):
     ) * np.log((3.0 * a + 4.0) / (2.0 * a + 7.0))
 
 
-def runge_romberg(i_h1, i_h2, p):
-    refined = i_h2 + (i_h2 - i_h1) / (2**p - 1)
-    error_estimate = abs(i_h2 - i_h1) / (2**p - 1)
+def runge_romberg(i_h1, i_h2, p, h1, h2):
+    if not h1 > h2 > 0:
+        raise ValueError("Необходимо, чтобы h1 > h2 > 0")
+
+    k = h1 / h2
+    refined = i_h2 + (i_h2 - i_h1) / (k**p - 1)
+    error_estimate = abs(i_h2 - i_h1) / (k**p - 1)
     return refined, error_estimate
 
 
 def main():
+    if not H1 > H2 > 0 or B <= A:
+        raise ValueError("Необходимо, чтобы h1 > h2 > 0 и A < B")
+
     n1 = int(round((B - A) / H1))
     n2 = int(round((B - A) / H2))
+
+    if n1 <= 0 or n2 <= 0 or not (
+        np.isclose(n1 * H1, B - A, rtol=1e-10, atol=1e-12)
+        and np.isclose(n2 * H2, B - A, rtol=1e-10, atol=1e-12)
+    ):
+        raise ValueError("Шаги должны делить отрезок интегрирования без остатка")
 
     methods = [
         ("Левые прямоугольники", left_rectangles, 1),
@@ -104,13 +119,13 @@ def main():
         f"{'I(h2)':>16}"
         f"{'p':>4}"
         f"{'I_RR':>16}"
-        f"{'погр. h2':>16}"
+        f"{'погр. h2':>20}"
     )
 
     for name, method, p in methods:
         value_h1 = method(f, A, B, n1)
         value_h2 = method(f, A, B, n2)
-        refined, error_estimate = runge_romberg(value_h1, value_h2, p)
+        refined, error_estimate = runge_romberg(value_h1, value_h2, p, H1, H2)
 
         results.append(
             {
@@ -129,21 +144,25 @@ def main():
             f"{value_h2:>16.10f}"
             f"{p:>4d}"
             f"{refined:>16.10f}"
-            f"{error_estimate:>16.10e}"
+            f"{error_estimate:>20.10e}"
         )
 
     print(f"\nТочное значение интеграла: {exact_value:.10f}")
 
     print("\nАбсолютные погрешности численных методов:")
-    print(f"{'Метод':<28}{'|I(h1)-I|':>18}{'|I(h2)-I|':>18}")
+    print(
+        f"{'Метод':<28}{'|I(h1)-I|':>18}{'|I(h2)-I|':>18}{'|I_RR-I|':>18}"
+    )
 
     for item in results:
         error_h1 = abs(item["value_h1"] - exact_value)
         error_h2 = abs(item["value_h2"] - exact_value)
+        error_refined = abs(item["refined"] - exact_value)
         print(
             f"{item['name']:<28}"
             f"{error_h1:>18.10e}"
             f"{error_h2:>18.10e}"
+            f"{error_refined:>18.10e}"
         )
 
     best_result = min(results, key=lambda item: abs(item["value_h2"] - exact_value))
@@ -152,6 +171,15 @@ def main():
     print(
         f"{best_result['name']} "
         f"(|I(h2) - I| = {abs(best_result['value_h2'] - exact_value):.10e})"
+    )
+
+
+    best_refined = min(results, key=lambda item: abs(item["refined"] - exact_value))
+
+    print("\nНаиболее точный метод после уточнения Рунге–Ромберга:")
+    print(
+        f"{best_refined['name']} "
+        f"(|I_RR - I| = {abs(best_refined['refined'] - exact_value):.10e})"
     )
 
 
